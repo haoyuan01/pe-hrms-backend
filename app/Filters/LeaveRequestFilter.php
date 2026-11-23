@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Constants\StatusCodeConstants;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -9,7 +10,11 @@ class LeaveRequestFilter
 {
     public function apply(Request $filters, $size, $data)
     {
-        if ($filters->has('show_all') && $filters->show_all && (Auth::user()->employment?->is_manager || Auth::user()->employment?->is_director))
+        $user = Auth::user();
+        $is_approver = $user->employment?->is_manager || $user->employment?->is_director;
+        $filter_by_approver_status = $filters->filled('status') && $is_approver;
+
+        if (($filters->boolean('show_all') || $filter_by_approver_status) && $is_approver)
         {
             $data->where('user_id', '!=', Auth::user()->id);
 
@@ -34,6 +39,22 @@ class LeaveRequestFilter
 
             $data->whereMonth('created_at', $month_year[0])
                 ->whereYear('created_at', $month_year[1]);
+        }
+
+        if ($filter_by_approver_status)
+        {
+            $approval_stage = $user->employment?->is_director ? 'director' : 'manager';
+
+            if ($filters->status === 'pending')
+            {
+                $data->whereNull($approval_stage . '_action_at');
+            }
+            else if (in_array($filters->status, ['approved', 'rejected'], true))
+            {
+                $data->where($approval_stage . '_action_by', $user->id)
+                    ->whereNotNull($approval_stage . '_action_at')
+                    ->where($approval_stage . '_approved', $filters->status === 'approved' ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE);
+            }
         }
 
         if ($filters->has('uuid') && !empty($filters->uuid))

@@ -49,13 +49,23 @@
             <p>Hello <strong>{{ $name }}</strong>,</p>
             <p>Please accept or reject the leave request below.</p>
 
+            @php
+                $request_dates = $leave_request->leaveRequestDates;
+                $start_date = $request_dates->min('date');
+                $end_date = $request_dates->max('date');
+            @endphp
+
             <div class="detail-box">
                 <div><strong>Applicant:</strong> {{ $leave_request->user->email }}</div>
                 <div><strong>Leave Policy:</strong> {{ $leave_request->leaveEntitlement->leavePolicy?->name }}</div>
-                <div><strong>Start Date:</strong> {{ \Carbon\Carbon::parse($leave_request->start_date)->format('Y-m-d') }}</div>
-                <div><strong>End Date:</strong> {{ \Carbon\Carbon::parse($leave_request->end_date)->format('Y-m-d') }}</div>
+                <div><strong>Start Date:</strong> {{ $start_date ? \Carbon\Carbon::parse($start_date)->format('Y-m-d') : '-' }}</div>
+                <div><strong>End Date:</strong> {{ $end_date ? \Carbon\Carbon::parse($end_date)->format('Y-m-d') : '-' }}</div>
                 <div><strong>Total Days:</strong> {{ number_format($leave_request->total_days, 2) }}</div>
                 <div><strong>Reason:</strong> {{ $leave_request->reason ?: '-' }}</div>
+                @if($leave_request->handoverBy)
+                    <div><strong>Handover To:</strong> {{ trim(($leave_request->handoverBy->personal?->first_name ?? '') . ' ' . ($leave_request->handoverBy->personal?->last_name ?? '')) ?: $leave_request->handoverBy->email }}</div>
+                    <div><strong>Handover Remark:</strong> {{ $leave_request->handover_remark ?: '-' }}</div>
+                @endif
             </div>
 
             <form method="POST" action="{{ $action_url }}">

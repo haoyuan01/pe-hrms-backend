@@ -30,7 +30,7 @@ class LeaveEntitlementUpdateRequest extends FormRequest
         return [
             'uuid' => ['required', 'string', 'uuid'],
             'used_days' => ['required', 'numeric', 'min:0'],
-            'balance_days' => ['required', 'numeric', 'min:0'],
+            'balance_days' => ['required', 'numeric'],
 
             // 'available_at' => ['required', 'date'],
             // 'expired_at' => ['required', 'date'],

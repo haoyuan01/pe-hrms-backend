@@ -25,6 +25,7 @@ class ClaimHeaderIndexRequest extends FormRequest
     {
         return [
             'show_all' => ['nullable', 'boolean'],
+            'status' => ['nullable', 'string', 'in:approved,pending,rejected'],
             'uuid' => ['nullable', 'string', 'uuid'],
             // 'user_uuid' => ['nullable', 'string', 'uuid'],
             // 'manager_approver_uuid' => ['nullable', 'string', 'uuid'],

@@ -166,6 +166,7 @@ class LeaveRequestController extends Controller
                     'title' => 'Leave Handover Approval',
                     'leave_request' => $leave_request,
                     'leave_entitlement' => $leave_entitlement,
+                    'handover_remark' => $leave_request->handover_remark,
                     'action_url' => url('/leave-request-review?token=' . $token . '&email=' . urlencode($handover_by->email) . '&leave_request_uuid=' . $leave_request->uuid),
                     'action_label' => 'Review Handover',
                 ];
@@ -184,6 +185,7 @@ class LeaveRequestController extends Controller
                     'title' => 'Leave Manager Approval',
                     'leave_request' => $leave_request,
                     'leave_entitlement' => $leave_entitlement,
+                    'handover_remark' => $leave_request->handover_remark,
                     'action_url' => url('/leave-request-review?token=' . Password::createToken($manager_approver) . '&email=' . urlencode($manager_approver->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=manager'),
                     'action_label' => 'Review Leave',
                 ];

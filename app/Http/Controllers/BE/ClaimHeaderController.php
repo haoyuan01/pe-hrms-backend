@@ -79,7 +79,9 @@ class ClaimHeaderController extends Controller
 
         $user = self::auth();
 
-        if ($request->has('show_all') && $request->show_all && ($user->employment?->is_manager || $user->employment?->is_director || $user->employment?->is_accountant))
+        $filter_by_approver_status = $request->filled('status') && ($user->employment?->is_manager || $user->employment?->is_director);
+
+        if (($request->boolean('show_all') || $filter_by_approver_status) && ($user->employment?->is_manager || $user->employment?->is_director || $user->employment?->is_accountant))
         {
             $claim_header->where('user_id', '!=', $user->id);
 

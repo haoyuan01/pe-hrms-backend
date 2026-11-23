@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Constants\StatusCodeConstants;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -9,6 +10,39 @@ class ClaimHeaderFilter
 {
     public function apply(Request $filters, $size, $data)
     {
+        $user = Auth::user();
+
+        if ($filters->filled('status') && ($user->employment?->is_manager || $user->employment?->is_director))
+        {
+            $approval_stage = $user->employment?->is_director ? 'director' : 'manager';
+
+            if ($filters->status === 'pending')
+            {
+                $data->whereNull($approval_stage . '_reviewed_by')
+                    ->whereNull($approval_stage . '_reviewed_at');
+            }
+            else if (in_array($filters->status, ['approved', 'rejected'], true))
+            {
+                $data->where($approval_stage . '_reviewed_by', $user->id)
+                    ->whereNotNull($approval_stage . '_reviewed_at');
+
+                if ($filters->status === 'rejected')
+                {
+                    $data->whereHas('claimItems', function ($query) use ($approval_stage) {
+                        $query->where($approval_stage . '_approved', StatusCodeConstants::INACTIVE);
+                    });
+                }
+                else
+                {
+                    $data->whereHas('claimItems')
+                        ->whereDoesntHave('claimItems', function ($query) use ($approval_stage) {
+                            $query->whereNull($approval_stage . '_approved')
+                                ->orWhere($approval_stage . '_approved', StatusCodeConstants::INACTIVE);
+                        });
+                }
+            }
+        }
+
         if ($filters->has('uuid') && !empty($filters->uuid))
         {
             $data->where('uuid', $filters->uuid);
