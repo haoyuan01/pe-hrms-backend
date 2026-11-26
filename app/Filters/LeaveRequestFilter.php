@@ -49,7 +49,7 @@ class LeaveRequestFilter
             {
                 $data->whereNull($approval_stage . '_action_at');
             }
-            else if (in_array($filters->status, ['approved', 'rejected'], true))
+            else if (in_array($filters->status, ['approved', 'reject'], true))
             {
                 $data->where($approval_stage . '_action_by', $user->id)
                     ->whereNotNull($approval_stage . '_action_at')

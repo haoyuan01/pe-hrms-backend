@@ -10,35 +10,48 @@ class ClaimHeaderFilter
 {
     public function apply(Request $filters, $size, $data)
     {
-        $user = Auth::user();
-
-        if ($filters->filled('status') && ($user->employment?->is_manager || $user->employment?->is_director))
+        if ($filters->filled('status'))
         {
-            $approval_stage = $user->employment?->is_director ? 'director' : 'manager';
+            $status = $filters->status;
+            $approval_stage = in_array($status, ['pending_manager_review', 'rejected_by_manager'], true)
+                ? 'manager'
+                : 'director';
 
-            if ($filters->status === 'pending')
+            if (in_array($status, ['approved', 'pending_gm_review', 'pending_manager_review', 'rejected_by_gm', 'rejected_by_manager'], true))
             {
-                $data->whereNull($approval_stage . '_reviewed_by')
-                    ->whereNull($approval_stage . '_reviewed_at');
-            }
-            else if (in_array($filters->status, ['approved', 'rejected'], true))
-            {
-                $data->where($approval_stage . '_reviewed_by', $user->id)
-                    ->whereNotNull($approval_stage . '_reviewed_at');
+                $data->whereHas('claimItems');
 
-                if ($filters->status === 'rejected')
+                if (in_array($status, ['pending_gm_review', 'pending_manager_review'], true))
                 {
-                    $data->whereHas('claimItems', function ($query) use ($approval_stage) {
-                        $query->where($approval_stage . '_approved', StatusCodeConstants::INACTIVE);
+                    $data->whereNull($approval_stage . '_reviewed_at');
+                }
+                else
+                {
+                    $data->whereNotNull($approval_stage . '_reviewed_at');
+                }
+
+                if ($status === 'approved')
+                {
+                    $data->whereDoesntHave('claimItems', function ($query) {
+                        $query->whereNull('director_approved')
+                            ->orWhere('director_approved', StatusCodeConstants::INACTIVE);
                     });
                 }
                 else
                 {
-                    $data->whereHas('claimItems')
-                        ->whereDoesntHave('claimItems', function ($query) use ($approval_stage) {
-                            $query->whereNull($approval_stage . '_approved')
-                                ->orWhere($approval_stage . '_approved', StatusCodeConstants::INACTIVE);
+                    if ($status !== 'rejected_by_gm')
+                    {
+                        $data->whereDoesntHave('claimItems', function ($query) use ($approval_stage) {
+                            $query->whereNull($approval_stage . '_approved');
                         });
+                    }
+
+                    if (in_array($status, ['rejected_by_gm', 'rejected_by_manager'], true))
+                    {
+                        $data->whereHas('claimItems', function ($query) use ($approval_stage) {
+                            $query->where($approval_stage . '_approved', StatusCodeConstants::INACTIVE);
+                        });
+                    }
                 }
             }
         }
