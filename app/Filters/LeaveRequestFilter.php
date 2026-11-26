@@ -41,19 +41,27 @@ class LeaveRequestFilter
                 ->whereYear('created_at', $month_year[1]);
         }
 
-        if ($filter_by_approver_status)
+        if ($filters->filled('status'))
         {
-            $approval_stage = $user->employment?->is_director ? 'director' : 'manager';
-
-            if ($filters->status === 'pending')
+            switch ($filters->status)
             {
-                $data->whereNull($approval_stage . '_action_at');
-            }
-            else if (in_array($filters->status, ['approved', 'reject'], true))
-            {
-                $data->where($approval_stage . '_action_by', $user->id)
-                    ->whereNotNull($approval_stage . '_action_at')
-                    ->where($approval_stage . '_approved', $filters->status === 'approved' ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE);
+                case 'pending_manager_approved':
+                    $data->whereNull('manager_approved')->whereNull('director_approved');
+                    break;
+                case 'manager_rejected':
+                    $data->where('manager_approved', StatusCodeConstants::INACTIVE)
+                        ->whereNull('director_approved');
+                    break;
+                case 'pending_director_approved':
+                    $data->where('manager_approved', StatusCodeConstants::ACTIVE)
+                        ->whereNull('director_approved');
+                    break;
+                case 'director_approved':
+                    $data->where('director_approved', StatusCodeConstants::ACTIVE);
+                    break;
+                case 'director_rejected':
+                    $data->where('director_approved', StatusCodeConstants::INACTIVE);
+                    break;
             }
         }
 

@@ -26,7 +26,7 @@ class LeaveRequestIndexRequest extends FormRequest
         return [
             'show_all' => ['nullable', 'boolean'],
             'month_year' => ['nullable', 'date_format:m-Y'],
-            'status' => ['nullable', 'string', 'in:approved,pending,reject'],
+            'status' => ['nullable', 'string', 'in:pending_manager_approved,manager_rejected,pending_director_approved,director_approved,director_rejected'],
             'uuid' => ['nullable', 'string', 'uuid'],
             // 'user_uuid' => ['nullable', 'string', 'uuid'],
             // 'manager_approver_uuid' => ['nullable', 'string', 'uuid'],

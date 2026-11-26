@@ -16,31 +16,31 @@ class ClaimHeaderResource extends JsonResource
     public function toArray(Request $request): array
     {
         $manager_review_definition = null;
-        if ($this->manager_reviewed_by === null && $this->manager_reviewed_at === null)
+        if ($this->manager_reviewed_at === null && $this->claimItems->isNotEmpty() && !$this->claimItems->containsStrict('manager_approved', null))
         {
             $manager_review_definition = 'manager_pending_review';
         }
-        else if ($this->manager_reviewed_by !== null && $this->manager_reviewed_at !== null && $this->claimItems->containsStrict('manager_approved', false))
+        else if ($this->manager_reviewed_at !== null && $this->claimItems->containsStrict('manager_approved', false))
         {
             $manager_review_definition = 'manager_rejected';
         }
-        else if (!empty($this->manager_reviewed_by) && !empty($this->manager_reviewed_at) && $this->claimItems->isNotEmpty() && $this->claimItems->every('manager_approved', '===', true))
+        else if ($this->manager_reviewed_at !== null && $this->claimItems->isNotEmpty() && $this->claimItems->every('manager_approved', '===', true))
         {
-            $manager_review_definition = 'manager_reviewed';
+            $manager_review_definition = 'manager_approved';
         }
 
         $director_review_definition = null;
-        if ($this->director_reviewed_by === null && $this->director_reviewed_at === null)
+        if ($this->director_reviewed_at === null && $this->claimItems->isNotEmpty() && !$this->claimItems->containsStrict('director_approved', null))
         {
             $director_review_definition = 'director_pending_review';
         }
-        else if ($this->director_reviewed_by !== null && $this->director_reviewed_at !== null && $this->claimItems->containsStrict('director_approved', false))
+        else if ($this->director_reviewed_at !== null && $this->claimItems->containsStrict('director_approved', false))
         {
             $director_review_definition = 'director_rejected';
         }
-        else if (!empty($this->director_reviewed_by) && !empty($this->director_reviewed_at) && $this->claimItems->isNotEmpty() && $this->claimItems->every('director_approved', '===', true))
+        else if ($this->director_reviewed_at !== null && $this->claimItems->isNotEmpty() && $this->claimItems->every('director_approved', '===', true))
         {
-            $director_review_definition = 'director_reviewed';
+            $director_review_definition = 'director_approved';
         }
 
         $data = [
