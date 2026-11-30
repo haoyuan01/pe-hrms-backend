@@ -188,6 +188,24 @@ class LeaveRequestFilter
             });
         }
 
+        if ($filters->sortBy === 'status_priority')
+        {
+            // Sort before pagination so pending requests lead across every page.
+            $data->orderByRaw('CASE
+                WHEN handover_by IS NOT NULL AND handover_action_at IS NULL
+                    AND manager_action_at IS NULL AND director_action_at IS NULL THEN 0
+                WHEN manager_action_at IS NULL AND director_action_at IS NULL
+                    AND ((handover_action_at IS NOT NULL AND handover_approved = ?)
+                        OR (handover_by IS NULL AND handover_action_at IS NULL)) THEN 1
+                WHEN manager_action_at IS NOT NULL AND manager_approved = ?
+                    AND director_action_at IS NULL THEN 2
+                ELSE 3 END', [StatusCodeConstants::ACTIVE, StatusCodeConstants::ACTIVE]);
+
+            return $data->orderBy('created_at', $filters->orderBy ?? 'asc')
+                ->orderBy('id', 'asc')
+                ->paginate($size);
+        }
+
         return $data->orderBy($filters->sortBy ?? 'created_at', $filters->orderBy ?? 'asc')->paginate($size);
     }
 }

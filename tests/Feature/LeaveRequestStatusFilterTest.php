@@ -118,5 +118,38 @@ class LeaveRequestStatusFilterTest extends TestCase
                 $status,
             );
         }
+
+        // Give completed requests older dates: priority must still beat date order.
+        LeaveRequest::query()->update(['created_at' => '2026-01-01 00:00:00']);
+        foreach (['pending_handover_approved', 'pending_manager_approved', 'pending_director_approved'] as $status)
+        {
+            LeaveRequest::whereIn('uuid', array_map(fn ($value) => $value . '-1', $expected[$status]))
+                ->update(['created_at' => '2026-11-30 00:00:00']);
+        }
+
+        $request = Request::create('/', 'GET', ['sortBy' => 'status_priority']);
+        $this->assertFalse(Validator::make($request->all(), (new LeaveRequestIndexRequest())->rules())->fails());
+        $results = (new LeaveRequestFilter())->apply($request, 100, LeaveRequest::active());
+        $priorities = [];
+        foreach ($results as $leave_request)
+        {
+            $data = (new LeaveRequestResource($leave_request))->resolve($request);
+            $priorities[] = match ($data['status']) {
+                'pending_handover_approved' => 0,
+                'pending_manager_approved' => 1,
+                'pending_director_approved' => 2,
+                default => 3,
+            };
+        }
+
+        $sorted_priorities = $priorities;
+        sort($sorted_priorities);
+        $this->assertSame($sorted_priorities, $priorities);
+        $this->assertCount(count($states), $priorities);
+
+        $first_page = (new LeaveRequestFilter())->apply($request, 2, LeaveRequest::active());
+        $this->assertSame('pending_handover_approved-1', $first_page->items()[0]->uuid);
+        $this->assertSame('pending_manager_approved-1', $first_page->items()[1]->uuid);
+        $this->assertSame(count($states), $first_page->total());
     }
 }
