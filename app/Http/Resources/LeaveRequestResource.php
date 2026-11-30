@@ -18,23 +18,33 @@ class LeaveRequestResource extends JsonResource
     {
         $data = [
             'uuid' => $this->uuid,
+            // The latest action determines the current stage; handover is optional.
+            'status' => match (true) {
+                $this->director_action_at !== null => match ($this->director_approved) {
+                    true => 'director_approved',
+                    false => 'director_rejected',
+                    default => null,
+                },
+                $this->manager_action_at !== null => match ($this->manager_approved) {
+                    true => 'pending_director_approved',
+                    false => 'manager_rejected',
+                    default => null,
+                },
+                $this->handover_action_at !== null => match ($this->handover_approved) {
+                    true => 'pending_manager_approved',
+                    false => 'handover_rejected',
+                    default => null,
+                },
+                $this->handover_by === null => 'pending_manager_approved',
+                default => 'pending_handover_approved',
+            },
             'handover_action_at' => $this->handover_action_at ? Carbon::parse($this->handover_action_at)->utc() : null,
             'handover_approved' => $this->handover_approved,
             'manager_action_at' => $this->manager_action_at ? Carbon::parse($this->manager_action_at)->utc() : null,
             'manager_approved' => $this->manager_approved,
-            'manager_approved_definition' => match ($this->manager_approved) {
-                true => 'manager_approved',
-                false => 'manager_rejected',
-                default => 'pending_manager_approved',
-            },
             'manager_remark' => $this->manager_remark,
             'director_action_at' => $this->director_action_at ? Carbon::parse($this->director_action_at)->utc() : null,
             'director_approved' => $this->director_approved,
-            'director_approved_definition' => match ($this->director_approved) {
-                true => 'director_approved',
-                false => 'director_rejected',
-                default => $this->manager_approved === true ? 'pending_director_approved' : null,
-            },
             'director_remark' => $this->director_remark,
             'handover_remark' => $this->handover_remark,
             'resume_date' => $this->resume_date ? Carbon::parse($this->resume_date)->utc() : null,

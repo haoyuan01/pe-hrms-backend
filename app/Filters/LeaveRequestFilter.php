@@ -41,26 +41,53 @@ class LeaveRequestFilter
                 ->whereYear('created_at', $month_year[1]);
         }
 
+        // Each status describes the current stage, excluding later actions.
         if ($filters->filled('status'))
         {
             switch ($filters->status)
             {
+                case 'pending_handover_approved':
+                    $data->whereNotNull('handover_by')
+                        ->whereNull('handover_action_at')
+                        ->whereNull('manager_action_at')
+                        ->whereNull('director_action_at');
+                    break;
+                case 'handover_rejected':
+                    $data->whereNotNull('handover_action_at')
+                        ->where('handover_approved', StatusCodeConstants::INACTIVE)
+                        ->whereNull('manager_action_at')
+                        ->whereNull('director_action_at');
+                    break;
                 case 'pending_manager_approved':
-                    $data->whereNull('manager_approved')->whereNull('director_approved');
+                    $data->whereNull('manager_action_at')
+                        ->whereNull('director_action_at')
+                        ->where(function($query) {
+                            $query->where(function($query) {
+                                $query->whereNotNull('handover_action_at')
+                                    ->where('handover_approved', StatusCodeConstants::ACTIVE);
+                            })->orWhere(function($query) {
+                                $query->whereNull('handover_by')
+                                    ->whereNull('handover_action_at');
+                            });
+                        });
                     break;
                 case 'manager_rejected':
-                    $data->where('manager_approved', StatusCodeConstants::INACTIVE)
-                        ->whereNull('director_approved');
+                    $data->whereNotNull('manager_action_at')
+                        ->where('manager_approved', StatusCodeConstants::INACTIVE)
+                        ->whereNull('director_action_at');
                     break;
                 case 'pending_director_approved':
-                    $data->where('manager_approved', StatusCodeConstants::ACTIVE)
-                        ->whereNull('director_approved');
-                    break;
-                case 'director_approved':
-                    $data->where('director_approved', StatusCodeConstants::ACTIVE);
+                    $data->whereNotNull('manager_action_at')
+                        ->where('manager_approved', StatusCodeConstants::ACTIVE)
+                        ->whereNull('director_action_at');
                     break;
                 case 'director_rejected':
-                    $data->where('director_approved', StatusCodeConstants::INACTIVE);
+                    $data->whereNotNull('director_action_at')
+                        ->where('director_approved', StatusCodeConstants::INACTIVE);
+                    break;
+                case 'director_approved':
+                    $data->whereNotNull('director_action_at')
+                        ->where('director_approved', StatusCodeConstants::ACTIVE);
                     break;
             }
         }
