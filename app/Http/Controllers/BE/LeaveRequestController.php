@@ -567,6 +567,49 @@ class LeaveRequestController extends Controller
             'pending' => (clone $leave_request)
                 ->whereNull('director_action_at')
                 ->count(),
+            'pending_handover' => (clone $leave_request)
+                ->whereNotNull('handover_by')
+                ->whereNull('handover_action_at')
+                ->whereNull('manager_action_at')
+                ->whereNull('director_action_at')
+                ->count(),
+            'pending_manager' => (clone $leave_request)
+                ->whereNull('manager_action_at')
+                ->whereNull('director_action_at')
+                ->where(function ($query) {
+                    $query->where(function ($query) {
+                        $query->whereNotNull('handover_action_at')
+                            ->where('handover_approved', StatusCodeConstants::ACTIVE);
+                    })->orWhere(function ($query) {
+                        $query->whereNull('handover_by')
+                            ->whereNull('handover_action_at');
+                    });
+                })
+                ->count(),
+            'pending_director' => (clone $leave_request)
+                ->whereNotNull('manager_action_at')
+                ->where('manager_approved', StatusCodeConstants::ACTIVE)
+                ->whereNull('director_action_at')
+                ->count(),
+            'manager_approved' => (clone $leave_request)
+                ->whereNotNull('manager_action_at')
+                ->where('manager_approved', StatusCodeConstants::ACTIVE)
+                ->count(),
+            'handover_rejected' => (clone $leave_request)
+                ->whereNotNull('handover_action_at')
+                ->where('handover_approved', StatusCodeConstants::INACTIVE)
+                ->whereNull('manager_action_at')
+                ->whereNull('director_action_at')
+                ->count(),
+            'manager_rejected' => (clone $leave_request)
+                ->whereNotNull('manager_action_at')
+                ->where('manager_approved', StatusCodeConstants::INACTIVE)
+                ->whereNull('director_action_at')
+                ->count(),
+            'director_rejected' => (clone $leave_request)
+                ->whereNotNull('director_action_at')
+                ->where('director_approved', StatusCodeConstants::INACTIVE)
+                ->count(),
             'approved' => (clone $leave_request)
                 ->whereNotNull('director_action_at')
                 ->where('director_approved', StatusCodeConstants::ACTIVE)
