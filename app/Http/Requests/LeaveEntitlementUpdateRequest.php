@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\LeaveEntitlement;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -27,10 +28,14 @@ class LeaveEntitlementUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
+        $entitlement = LeaveEntitlement::with('leavePolicy')
+            ->where('uuid', $this->input('uuid'))->active()->firstOrFail();
+        $minimumBalance = -max(0, (float) ($entitlement->leavePolicy?->allowed_negative_days ?? 0));
+
         return [
             'uuid' => ['required', 'string', 'uuid'],
             'used_days' => ['required', 'numeric', 'min:0'],
-            'balance_days' => ['required', 'numeric'],
+            'balance_days' => ['required', 'numeric', 'min:' . $minimumBalance],
 
             // 'available_at' => ['required', 'date'],
             // 'expired_at' => ['required', 'date'],
