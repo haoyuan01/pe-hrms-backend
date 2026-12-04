@@ -39,6 +39,10 @@ class LeaveRequestControllerFE extends Controller
 
         $leave_request_uuid = $request->query('leave_request_uuid');
         $type = $request->query('type', 'handover');
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('leaves.leave-review-invalid');
+        }
         $leave_request = LeaveRequest::findByUuid($leave_request_uuid, false);
 
         if (!$leave_request)
@@ -82,6 +86,10 @@ class LeaveRequestControllerFE extends Controller
         }
 
         $type = $request->type ?? 'handover';
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('leaves.leave-review-invalid');
+        }
 
         if ($type == 'director' && $request->approve && LeaveModuleHelpers::availableLeaveDays($leave_request->leaveEntitlement) < $leave_request->total_days)
         {

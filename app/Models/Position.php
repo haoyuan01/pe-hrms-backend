@@ -15,6 +15,7 @@ class Position extends Model
     protected $table = 'positions';
     public $timestamps = false;
     protected $casts = [
+        'is_manager' => 'boolean',
         'is_active' => 'boolean',
         'created_at' => 'datetime:Y-m-d H:i:s.u',
         'updated_at' => 'datetime:Y-m-d H:i:s.u',
@@ -23,6 +24,7 @@ class Position extends Model
     protected $fillable = [
         'uuid',
         'name',
+        'is_manager',
         'description',
         'is_active',
         'created_by',

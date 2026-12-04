@@ -11,14 +11,14 @@ class LeaveRequestFilter
     public function apply(Request $filters, $size, $data)
     {
         $user = Auth::user();
-        $is_approver = $user->employment?->is_manager || $user->employment?->is_director;
+        $is_approver = $user->isManager() || $user->employment?->is_director;
         $filter_by_approver_status = $filters->filled('status') && $is_approver;
 
         if (($filters->boolean('show_all') || $filter_by_approver_status) && $is_approver)
         {
             $data->where('user_id', '!=', Auth::user()->id);
 
-            if (Auth::user()->employment?->is_manager)
+            if (Auth::user()->isManager())
             {
                 $data->where('manager_approver_id', Auth::user()->id);
             }
@@ -31,6 +31,18 @@ class LeaveRequestFilter
         else
         {
             $data->where('user_id', Auth::user()->id);
+        }
+
+        if ($filters->filled('name'))
+        {
+            $name = $filters->name;
+            $data->whereHas('user', function ($query) use ($name) {
+                $query->where('email', 'like', "%$name%")
+                    ->orWhereHas('personal', function ($query) use ($name) {
+                        $query->where('first_name', 'like', "%$name%")
+                            ->orWhere('last_name', 'like', "%$name%");
+                    });
+            });
         }
 
         if ($filters->has('month_year') && !empty($filters->month_year))

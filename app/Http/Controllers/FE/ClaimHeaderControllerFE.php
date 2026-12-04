@@ -40,6 +40,10 @@ class ClaimHeaderControllerFE extends Controller
 
         $claim_header_uuid = $request->query('claim_header_uuid');
         $type = $request->query('type', 'manager');
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('claims.review-invalid');
+        }
         $claim_header = ClaimHeader::findByUuid($claim_header_uuid, false);
 
         if (!$claim_header)
@@ -80,6 +84,10 @@ class ClaimHeaderControllerFE extends Controller
         }
 
         $type = $request->type ?? 'manager';
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('claims.review-invalid');
+        }
 
         if (
             ($type == 'manager' && $claim_header->manager_reviewed_at) ||
@@ -140,6 +148,10 @@ class ClaimHeaderControllerFE extends Controller
         }
 
         $type = $request->type ?? 'manager';
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('claims.review-invalid');
+        }
 
         if ( ($type == 'manager' && $claim_header->manager_reviewed_at) || ($type == 'director' && ($claim_header->manager_reviewed_at == null || $claim_header->director_reviewed_at)))
         {

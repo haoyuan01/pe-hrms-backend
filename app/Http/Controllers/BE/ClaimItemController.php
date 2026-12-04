@@ -24,7 +24,7 @@ class ClaimItemController extends Controller
 
         $manager = User::findByUuid(self::auth()->uuid);
 
-        throw_if($manager->employment?->is_manager != StatusCodeConstants::ACTIVE, AppException::class, 'Manager access only');
+        throw_if(!$manager->isManager(), AppException::class, 'Manager access only');
 
         $claim_item->update([
             'manager_action_by' => $manager->id,

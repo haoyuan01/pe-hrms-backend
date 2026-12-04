@@ -532,7 +532,7 @@ class LeaveRequestController extends Controller
 
             $leave_request->where('user_id', '!=', $user->id);
 
-            if ($user->employment?->is_manager)
+            if ($user->isManager())
             {
                 $leave_request->where('manager_approver_id', $user->id);
             }
@@ -629,7 +629,7 @@ class LeaveRequestController extends Controller
 
         $manager = User::findByUuid(self::auth()->uuid);
 
-        throw_if($manager->employment?->is_manager != StatusCodeConstants::ACTIVE, AppException::class, 'Manager access only');
+        throw_if(!$manager->isManager(), AppException::class, 'Manager access only');
         throw_if($leave_request->director_action_at != null, AppException::class, 'Director already approved or rejected');
         throw_if($leave_request->manager_approver_id != $manager->id, AppException::class, 'Invalid manager approver');
         throw_if($leave_request->handover_by && $leave_request->handover_action_at == null, AppException::class, 'Handover not yet approved or rejected');

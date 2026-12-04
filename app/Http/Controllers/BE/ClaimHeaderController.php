@@ -79,13 +79,13 @@ class ClaimHeaderController extends Controller
 
         $user = self::auth();
 
-        $filter_by_approver_status = $request->filled('status') && ($user->employment?->is_manager || $user->employment?->is_director);
+        $filter_by_approver_status = $request->filled('status') && ($user->isManager() || $user->employment?->is_director);
 
-        if (($request->boolean('show_all') || $filter_by_approver_status) && ($user->employment?->is_manager || $user->employment?->is_director || $user->employment?->is_accountant))
+        if (($request->boolean('show_all') || $filter_by_approver_status) && ($user->isManager() || $user->employment?->is_director || $user->employment?->is_accountant))
         {
             $claim_header->where('user_id', '!=', $user->id);
 
-            if ($user->employment?->is_manager)
+            if ($user->isManager())
             {
                 $claim_header->where('manager_approver_id', $user->id);
             }
@@ -443,7 +443,7 @@ class ClaimHeaderController extends Controller
 
             $manager = User::findByUuid(self::auth()->uuid);
 
-            throw_if($manager->employment?->is_manager != StatusCodeConstants::ACTIVE, AppException::class, 'Manager access only');
+            throw_if(!$manager->isManager(), AppException::class, 'Manager access only');
             throw_if($claim_header->manager_reviewed_at, AppException::class, 'Claim already reviewed');
             throw_if($claim_header->claimItems()->where('manager_action_at', '=', null)->count() > 0, AppException::class, 'Claim item has pending action');
 

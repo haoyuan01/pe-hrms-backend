@@ -33,6 +33,7 @@ class PositionController extends Controller
         $position = Position::create([
             'uuid' => self::uuid(),
             'name' => $request->name,
+            'is_manager' => $request->is_manager,
             'description' => $request->description,
             'is_active' => StatusCodeConstants::ACTIVE,
             'created_by' => self::auth()->uuid,
@@ -50,6 +51,7 @@ class PositionController extends Controller
 
         $position->update([
             'name' => $request->name,
+            'is_manager' => $request->is_manager,
             'description' => $request->description,
             'updated_by' => self::auth()->uuid,
             'updated_at' => self::currentDateTime(),
