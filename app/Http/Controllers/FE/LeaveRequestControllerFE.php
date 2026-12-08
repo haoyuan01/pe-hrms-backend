@@ -106,7 +106,6 @@ class LeaveRequestControllerFE extends Controller
                 $leave_request->update([
                     'handover_action_at' => self::currentDateTime(),
                     'handover_approved' => $request->approve ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
-                    'handover_remark' => $request->remark,
                     'updated_by' => $user->uuid,
                     'updated_at' => self::currentDateTime(),
                 ]);
@@ -124,7 +123,6 @@ class LeaveRequestControllerFE extends Controller
                         'title' => 'Leave Pending Manager Approval',
                         'leave_request' => $leave_request,
                         'leave_entitlement' => $leave_request->leaveEntitlement,
-                        'handover_remark' => $leave_request->handover_remark,
                         'action_url' => url('/leave-request-review?token=' . Password::createToken($leave_request->managerApprover) . '&email=' . urlencode($leave_request->managerApprover->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=manager'),
                         'action_label' => 'Review Leave',
                     ];
@@ -164,7 +162,6 @@ class LeaveRequestControllerFE extends Controller
                             'title' => 'Leave Pending Director Approval',
                             'leave_request' => $leave_request,
                             'leave_entitlement' => $leave_request->leaveEntitlement,
-                            'handover_remark' => $leave_request->handover_remark,
                             'manager_remark' => $leave_request->manager_remark,
                             'action_url' => url('/leave-request-review?token=' . Password::createToken($director) . '&email=' . urlencode($director->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=director'),
                             'action_label' => 'Review Leave',

@@ -121,7 +121,7 @@ class LeaveRequestController extends Controller
                 'manager_approver_id' => $manager_approver->id,
                 'leave_entitlement_id' => $leave_entitlement->id,
                 'handover_by' => $handover_by?->id,
-                'handover_remark' => null,
+                'handover_remark' => $handover_by ? $request->handover_remark : null,
                 'resume_date' => $request->resume_date,
                 'total_days' => $request->total_days,
                 'reason' => $request->reason,
@@ -166,7 +166,7 @@ class LeaveRequestController extends Controller
                     'title' => 'Leave Handover Approval',
                     'leave_request' => $leave_request,
                     'leave_entitlement' => $leave_entitlement,
-                    'handover_remark' => $leave_request->handover_remark,
+                    'show_handover_remark' => true,
                     'action_url' => url('/leave-request-review?token=' . $token . '&email=' . urlencode($handover_by->email) . '&leave_request_uuid=' . $leave_request->uuid),
                     'action_label' => 'Review Handover',
                 ];
@@ -185,7 +185,6 @@ class LeaveRequestController extends Controller
                     'title' => 'Leave Manager Approval',
                     'leave_request' => $leave_request,
                     'leave_entitlement' => $leave_entitlement,
-                    'handover_remark' => $leave_request->handover_remark,
                     'action_url' => url('/leave-request-review?token=' . Password::createToken($manager_approver) . '&email=' . urlencode($manager_approver->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=manager'),
                     'action_label' => 'Review Leave',
                 ];
@@ -670,7 +669,6 @@ class LeaveRequestController extends Controller
                             'title' => 'Leave Pending Director Approval',
                             'leave_request' => $leave_request,
                             'leave_entitlement' => $leave_request->leaveEntitlement,
-                            'handover_remark' => $leave_request->handover_remark,
                             'manager_remark' => $leave_request->manager_remark,
                             'action_url' => url('/leave-request-review?token=' . Password::createToken($director) . '&email=' . urlencode($director->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=director'),
                             'action_label' => 'Review Leave',

@@ -64,7 +64,7 @@
                 <div><strong>Reason:</strong> {{ $leave_request->reason ?: '-' }}</div>
                 @if($leave_request->handoverBy)
                     <div><strong>Handover To:</strong> {{ trim(($leave_request->handoverBy->personal?->first_name ?? '') . ' ' . ($leave_request->handoverBy->personal?->last_name ?? '')) ?: $leave_request->handoverBy->email }}</div>
-                    @if($type !== 'handover' && $leave_request->handover_action_at)
+                    @if($type === 'handover')
                         <div><strong>Handover Remark:</strong> {{ $leave_request->handover_remark ?: '-' }}</div>
                     @endif
                 @endif
@@ -80,13 +80,15 @@
                 <input type="hidden" name="leave_request_uuid" value="{{ $leave_request_uuid }}">
                 <input type="hidden" name="type" value="{{ $type }}">
 
-                <div class="form-group">
-                    <label for="remark">{{ $remark_label ?? 'Remark' }}</label>
-                    <textarea id="remark" name="{{ $remark_name ?? 'remark' }}" maxlength="2000">{{ old($remark_name ?? 'remark') }}</textarea>
-                    @error($remark_name ?? 'remark')
-                        <div class="error">{{ $message }}</div>
-                    @enderror
-                </div>
+                @if($type !== 'handover')
+                    <div class="form-group">
+                        <label for="remark">{{ $remark_label ?? 'Remark' }}</label>
+                        <textarea id="remark" name="{{ $remark_name ?? 'remark' }}" maxlength="2000">{{ old($remark_name ?? 'remark') }}</textarea>
+                        @error($remark_name ?? 'remark')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                @endif
 
                 <div class="actions">
                     <button class="button accept" name="approve" value="1">Accept</button>
