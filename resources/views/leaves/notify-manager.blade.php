@@ -170,19 +170,19 @@
                                     </td>
                                 </tr>
                             @endif
-                            @if(isset($data['handover_remark']) && $data['handover_remark'])
+                            @if($data['leave_request']->handover_action_at)
                                 <tr>
                                     <td colspan="2" style="padding:14px 16px; background:#ffffff; border-top:1px solid #e5e7eb;">
                                         <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Handover Remark</div>
-                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ $data['handover_remark'] }}</div>
+                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ ($data['handover_remark'] ?? null) ?: '-' }}</div>
                                     </td>
                                 </tr>
                             @endif
-                            @if(isset($data['manager_remark']) && $data['manager_remark'])
+                            @if($data['leave_request']->manager_action_at)
                                 <tr>
                                     <td colspan="2" style="padding:14px 16px; background:#ffffff; border-top:1px solid #e5e7eb;">
                                         <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Manager Remark</div>
-                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ $data['manager_remark'] }}</div>
+                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ ($data['manager_remark'] ?? null) ?: '-' }}</div>
                                     </td>
                                 </tr>
                             @endif

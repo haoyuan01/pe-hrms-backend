@@ -28,7 +28,7 @@ class LeaveRequestHandoverActionFE extends FormRequest
             'leave_request_uuid' => ['nullable', 'string', 'uuid'],
             'type' => ['nullable', 'string'],
             'approve' => ['required', 'boolean'],
-            'remark' => ['nullable', 'string'],
+            'remark' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

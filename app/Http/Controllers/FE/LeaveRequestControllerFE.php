@@ -106,10 +106,11 @@ class LeaveRequestControllerFE extends Controller
                 $leave_request->update([
                     'handover_action_at' => self::currentDateTime(),
                     'handover_approved' => $request->approve ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
-                    'handover_remark' => null,
+                    'handover_remark' => $request->remark,
                     'updated_by' => $user->uuid,
                     'updated_at' => self::currentDateTime(),
                 ]);
+                $leave_request->refresh();
 
                 if ($request->approve)
                 {
@@ -141,6 +142,7 @@ class LeaveRequestControllerFE extends Controller
                     'updated_by' => $user->uuid,
                     'updated_at' => self::currentDateTime(),
                 ]);
+                $leave_request->refresh();
 
                 if ($request->approve)
                 {
