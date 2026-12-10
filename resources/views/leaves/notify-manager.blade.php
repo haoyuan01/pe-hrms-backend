@@ -93,7 +93,7 @@
                             </tr>
                             <tr>
                                 <td style="padding:14px 16px; background:#f9fafb; border-bottom:1px solid #e5e7eb; width:42%;">
-                                    <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Leave Policy</div>
+                                    <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Leave Type</div>
                                     <div style="font-size:15px; font-weight:600; color:#111827;">{{ $data['leave_entitlement']->leavePolicy?->name }}</div>
                                 </td>
                                 <td style="padding:14px 16px; background:#f9fafb; border-bottom:1px solid #e5e7eb;">
@@ -173,7 +173,7 @@
                             @if(!empty($data['show_handover_remark']))
                                 <tr>
                                     <td colspan="2" style="padding:14px 16px; background:#ffffff; border-top:1px solid #e5e7eb;">
-                                        <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Handover Remark</div>
+                                        <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Handover Note</div>
                                         <div style="font-size:14px; line-height:1.5; color:#111827;">{{ $data['leave_request']->handover_remark ?: '-' }}</div>
                                     </td>
                                 </tr>
