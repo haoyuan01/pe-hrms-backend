@@ -226,6 +226,8 @@ class ClaimHeaderControllerFE extends Controller
                             'claim_header' => $claim_header,
                             'claim_items' => $claim_header->claimItems()->get(),
                             'total_amount' => $claim_header->total_amount,
+                            'show_item_status' => true,
+                            'item_status_stage' => 'manager',
                             'action_url' => url('/claim-header-review?token=' . $token . '&email=' . urlencode($director->email) . '&claim_header_uuid=' . $claim_header->uuid . '&type=director'),
                             'action_label' => 'Review Claim',
                         ];
@@ -325,6 +327,7 @@ class ClaimHeaderControllerFE extends Controller
             'total_amount' => $payable_amount,
             'total_label' => $is_partially_approved ? 'Payable Amount (Approved Items Meeting Policy)' : 'Payable Amount',
             'show_item_status' => true,
+            'item_status_stage' => $type,
             'is_applicant_notification' => $send_to_applicant,
         ];
 
