@@ -394,6 +394,18 @@ class UserSeeder extends Seeder
                     'name' => 'Delete Movement',
                     'module' => 'movement',
                 ],
+
+                // claim policy
+                [
+                    'code' => 'claim_policy_read',
+                    'name' => 'Read Claim Policy',
+                    'module' => 'claim_policy',
+                ],
+                [
+                    'code' => 'claim_policy_update',
+                    'name' => 'Update Claim Policy',
+                    'module' => 'claim_policy',
+                ],
             ];
 
             $roles = [
