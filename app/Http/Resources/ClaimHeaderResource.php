@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Carbon\Carbon;
+use App\Models\ClaimPolicy;
 
 class ClaimHeaderResource extends JsonResource
 {
@@ -17,10 +18,13 @@ class ClaimHeaderResource extends JsonResource
     {
         $status = null;
         $claim_items = $this->claimItems;
+        $claim_policy = $request->attributes->get('claim_policy') ?? ClaimPolicy::current();
+        $request->attributes->set('claim_policy', $claim_policy);
         $manager_actions_complete = $claim_items->isNotEmpty() && $claim_items->every(function($item) {
             return $item->manager_action_at !== null && $item->manager_approved !== null;
         });
-        $manager_approved = $manager_actions_complete && $claim_items->every('manager_approved', '===', true);
+        $manager_rejected = $claim_policy->managerRejectionThresholdReached($this);
+        $manager_claim_rejected = $claim_policy->manager_rejection_action === 'reject_claim' && $manager_rejected;
         $director_actions_complete = $claim_items->isNotEmpty() && $claim_items->every(function($item) {
             return $item->director_action_at !== null && $item->director_approved !== null;
         });
@@ -29,7 +33,7 @@ class ClaimHeaderResource extends JsonResource
         {
             if ($this->manager_reviewed_at === null && $this->director_reviewed_at === null)
             {
-                if ($claim_items->containsStrict('manager_action_at', null))
+                if (!$manager_actions_complete)
                 {
                     $status = 'pending_manager_approval';
                 }
@@ -40,26 +44,28 @@ class ClaimHeaderResource extends JsonResource
             }
             else if ($this->manager_reviewed_at !== null && $manager_actions_complete)
             {
-                if ($this->director_reviewed_at === null && $claim_items->containsStrict('manager_approved', false))
+                if ($manager_claim_rejected)
                 {
                     $status = 'manager_rejected';
                 }
-                else if ($manager_approved)
+                else
                 {
                     if ($this->director_reviewed_at !== null)
                     {
-                        if ($claim_items->contains(function($item) {
-                            return $item->director_action_at !== null && $item->director_approved === false;
-                        }))
+                        if ($claim_policy->directorRejectionThresholdReached($this))
                         {
                             $status = 'director_rejected';
                         }
-                        else if ($director_actions_complete && $claim_items->every('director_approved', '===', true))
+                        else if ($claim_policy->directorPartiallyApproved($this))
+                        {
+                            $status = 'director_partially_approved';
+                        }
+                        else if ($director_actions_complete)
                         {
                             $status = 'director_approved';
                         }
                     }
-                    else if ($claim_items->containsStrict('director_action_at', null))
+                    else if (!$director_actions_complete)
                     {
                         $status = 'pending_director_approval';
                     }
@@ -76,11 +82,11 @@ class ClaimHeaderResource extends JsonResource
         {
             $manager_review_definition = 'manager_pending_review';
         }
-        else if ($this->manager_reviewed_at !== null && $this->claimItems->containsStrict('manager_approved', false))
+        else if ($this->manager_reviewed_at !== null && $manager_claim_rejected)
         {
             $manager_review_definition = 'manager_rejected';
         }
-        else if ($this->manager_reviewed_at !== null && $this->claimItems->isNotEmpty() && $this->claimItems->every('manager_approved', '===', true))
+        else if ($this->manager_reviewed_at !== null && $this->claimItems->isNotEmpty())
         {
             $manager_review_definition = 'manager_approved';
         }
@@ -90,11 +96,15 @@ class ClaimHeaderResource extends JsonResource
         {
             $director_review_definition = 'director_pending_review';
         }
-        else if ($this->director_reviewed_at !== null && $this->claimItems->containsStrict('director_approved', false))
+        else if ($this->director_reviewed_at !== null && $claim_policy->directorRejectionThresholdReached($this))
         {
             $director_review_definition = 'director_rejected';
         }
-        else if ($this->director_reviewed_at !== null && $this->claimItems->isNotEmpty() && $this->claimItems->every('director_approved', '===', true))
+        else if ($this->director_reviewed_at !== null && $claim_policy->directorPartiallyApproved($this))
+        {
+            $director_review_definition = 'director_partially_approved';
+        }
+        else if ($this->director_reviewed_at !== null && $this->claimItems->isNotEmpty())
         {
             $director_review_definition = 'director_approved';
         }
@@ -105,6 +115,11 @@ class ClaimHeaderResource extends JsonResource
             'name' => $this->name,
             'remark' => $this->remark,
             'total_amount' => $this->total_amount,
+            'payable_amount' => $this->director_reviewed_at === null
+                ? null
+                : ($claim_policy->directorRejectionThresholdReached($this)
+                    ? 0
+                    : $claim_policy->payableAmount($this)),
             'start_date' => $this->start_date ? Carbon::parse($this->start_date)->utc() : null,
             'end_date' => $this->end_date ? Carbon::parse($this->end_date)->utc() : null,
             'is_active' => $this->is_active,

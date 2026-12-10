@@ -9,6 +9,7 @@ use App\Http\Requests\ClaimHeaderReviewActionFE;
 use App\Mail\ClaimApplicationMail;
 use App\Models\ClaimHeader;
 use App\Models\ClaimItem;
+use App\Models\ClaimPolicy;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,16 @@ class ClaimHeaderControllerFE extends Controller
             return view('claims.review-invalid');
         }
 
+        if ($type === 'director')
+        {
+            $claim_policy = ClaimPolicy::current();
+            $claim_header->load('claimItems');
+            if ($claim_policy->manager_rejection_action === 'reject_claim' && $claim_policy->managerRejectionThresholdReached($claim_header))
+            {
+                return view('claims.review-invalid');
+            }
+        }
+
         DB::beginTransaction();
 
         try {
@@ -158,6 +169,16 @@ class ClaimHeaderControllerFE extends Controller
             return view('claims.review-invalid');
         }
 
+        if ($type === 'director')
+        {
+            $claim_policy = ClaimPolicy::current();
+            $claim_header->load('claimItems');
+            if ($claim_policy->manager_rejection_action === 'reject_claim' && $claim_policy->managerRejectionThresholdReached($claim_header))
+            {
+                return view('claims.review-invalid');
+            }
+        }
+
         if ($this->pendingItemCount($claim_header, $type) > 0)
         {
             return view('claims.review-invalid');
@@ -177,7 +198,10 @@ class ClaimHeaderControllerFE extends Controller
 
                 Password::deleteToken($user);
 
-                if (!$claim_header->claimItems()->where('manager_approved', StatusCodeConstants::INACTIVE)->exists())
+                $claim_policy = ClaimPolicy::current();
+                $claim_header->load('claimItems');
+
+                if ($claim_policy->manager_rejection_action === 'send_to_director' || !$claim_policy->managerRejectionThresholdReached($claim_header))
                 {
                     $directors = User::whereHas('employment', function ($query) {
                         $query->where('is_director', '=', StatusCodeConstants::ACTIVE);
@@ -259,14 +283,32 @@ class ClaimHeaderControllerFE extends Controller
 
     private function sendApplicantEmail($claim_header, $type = 'director')
     {
-        $is_rejected = $claim_header->claimItems()->where('manager_approved', StatusCodeConstants::INACTIVE)->exists()
-            || ($type == 'director' && $claim_header->claimItems()->where('director_approved', StatusCodeConstants::INACTIVE)->exists());
+        $claim_policy = ClaimPolicy::current();
+        $claim_header->loadMissing('claimItems');
+        $is_rejected = $type === 'manager'
+            ? $claim_policy->managerRejectionThresholdReached($claim_header)
+            : $claim_policy->directorRejectionThresholdReached($claim_header);
+        $is_partially_approved = $type === 'director' && $claim_policy->directorPartiallyApproved($claim_header);
 
-        $accountants = User::whereHas('employment', function ($query) {
-            $query->where('is_accountant', '=', StatusCodeConstants::ACTIVE);
-        })
-            ->where('is_active', StatusCodeConstants::ACTIVE)
-            ->get();
+        $send_to_applicant = $type === 'manager' || $claim_policy->notify_applicant_after_director_review;
+        $send_to_accountants = $type === 'director' && ($is_rejected
+            ? $claim_policy->notify_accountants_after_director_rejection
+            : $claim_policy->notify_accountants_after_director_approval);
+
+        if (!$send_to_applicant && !$send_to_accountants)
+        {
+            return;
+        }
+
+        $payable_amount = $is_rejected ? 0 : $claim_policy->payableAmount($claim_header);
+
+        $accountants = $send_to_accountants
+            ? User::whereHas('employment', function ($query) {
+                $query->where('is_accountant', '=', StatusCodeConstants::ACTIVE);
+            })
+                ->where('is_active', StatusCodeConstants::ACTIVE)
+                ->get()
+            : collect();
 
         $data = [
             'name' => trim(($claim_header->user->personal?->first_name ?? '') . ' ' . ($claim_header->user->personal?->last_name ?? '')) ?: $claim_header->user->email,
@@ -274,24 +316,40 @@ class ClaimHeaderControllerFE extends Controller
             'applicant_email' => $claim_header->user->email,
             'applicant_phone_number' => $claim_header->user->contact?->phone_number,
             'submitted_at' => self::currentDateTime()->format('Y-m-d h:i:s A'),
-            'subject' => $is_rejected ? 'PE Portal - Claim Rejected' : 'PE Portal - Claim Approved',
-            'title' => $is_rejected ? 'Claim Rejected' : 'Claim Approved',
-            'status_text' => $is_rejected ? 'rejected' : 'approved',
+            'subject' => $is_rejected ? 'PE Portal - Claim Rejected' : ($is_partially_approved ? 'PE Portal - Claim Partially Approved' : 'PE Portal - Claim Approved'),
+            'title' => $is_rejected ? 'Claim Rejected' : ($is_partially_approved ? 'Claim Partially Approved' : 'Claim Approved'),
+            'status_text' => $is_rejected ? 'rejected' : ($is_partially_approved ? 'partially approved' : 'approved'),
             'footer_message' => 'Please log in to PE Portal to view the claim application.',
             'claim_header' => $claim_header,
             'claim_items' => $claim_header->claimItems()->get(),
-            'total_amount' => $claim_header->claimItems()->where('director_approved', StatusCodeConstants::ACTIVE)->sum('amount'),
+            'total_amount' => $payable_amount,
+            'total_label' => $is_partially_approved ? 'Payable Amount (Approved Items Meeting Policy)' : 'Payable Amount',
             'show_item_status' => true,
-            'is_applicant_notification' => true,
+            'is_applicant_notification' => $send_to_applicant,
         ];
 
-        if ($is_rejected)
+        if ($send_to_applicant)
         {
-            PersonalEmailMailer::send($claim_header->user, new ClaimApplicationMail($data));
+            $sent_to_applicant = PersonalEmailMailer::send($claim_header->user, new ClaimApplicationMail($data), $accountants);
+            if (!$sent_to_applicant && $send_to_accountants)
+            {
+                $this->sendClaimOutcomeToAccountants($accountants, $data);
+            }
         }
         else
         {
-            PersonalEmailMailer::send($claim_header->user, new ClaimApplicationMail($data), $accountants);
+            $this->sendClaimOutcomeToAccountants($accountants, $data);
+        }
+    }
+
+    private function sendClaimOutcomeToAccountants($accountants, array $data): void
+    {
+        foreach ($accountants as $accountant)
+        {
+            $accountant_data = $data;
+            $accountant_data['name'] = trim(($accountant->personal?->first_name ?? '') . ' ' . ($accountant->personal?->last_name ?? '')) ?: $accountant->email;
+            $accountant_data['is_applicant_notification'] = false;
+            PersonalEmailMailer::send($accountant, new ClaimApplicationMail($accountant_data));
         }
     }
 }

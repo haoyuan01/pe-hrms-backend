@@ -145,7 +145,7 @@
                             @endforeach
                             <tr>
                                 <td colspan="{{ isset($data['show_item_status']) && $data['show_item_status'] ? 3 : 2 }}" align="right" style="padding:14px 12px; background:#f9fafb; color:#111827; font-size:14px; font-weight:600; border-top:1px solid #e5e7eb;">
-                                    Total Amount
+                                    {{ $data['total_label'] ?? 'Total Amount' }}
                                 </td>
                                 <td align="right" style="padding:14px 12px; background:#f9fafb; color:#111827; font-size:15px; font-weight:700; border-top:1px solid #e5e7eb;">
                                     {{ number_format($data['total_amount'], 2) }}

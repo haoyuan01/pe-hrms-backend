@@ -17,6 +17,7 @@ use App\Http\Resources\ClaimHeaderResource;
 use App\Mail\ClaimApplicationMail;
 use App\Models\ClaimHeader;
 use App\Models\ClaimItem;
+use App\Models\ClaimPolicy;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use App\Services\PersonalEmailMailer;
@@ -92,22 +93,40 @@ class ClaimHeaderController extends Controller
 
             if ($user->employment?->is_director)
             {
+                $claim_policy = ClaimPolicy::current();
                 $claim_header->whereNotNull('manager_reviewed_at')
                     ->whereDoesntHave('claimItems', function ($query) {
-                        $query->whereNull('manager_approved')
-                            ->orWhere('manager_approved', StatusCodeConstants::INACTIVE);
+                        $query->whereNull('manager_approved');
                     });
+
+                if ($claim_policy->manager_rejection_action === 'reject_claim')
+                {
+                    if ($claim_policy->manager_rejection_rule === 'any_rejected')
+                    {
+                        $claim_header->whereDoesntHave('claimItems', function ($query) {
+                            $query->where('manager_approved', StatusCodeConstants::INACTIVE);
+                        });
+                    }
+                    else
+                    {
+                        $claim_header->whereHas('claimItems', function ($query) {
+                            $query->where('manager_approved', StatusCodeConstants::ACTIVE);
+                        });
+                    }
+                }
             }
 
             if ($user->employment?->is_accountant)
             {
                 $claim_header->whereNotNull('manager_reviewed_at')
-                    ->whereNotNull('director_reviewed_at')
                     ->whereDoesntHave('claimItems', function ($query) {
                         $query->whereNull('manager_approved')
-                            ->orWhere('manager_approved', StatusCodeConstants::INACTIVE)
-                            ->orWhereNull('director_approved')
-                            ->orWhere('director_approved', StatusCodeConstants::INACTIVE);
+                            ->orWhereNull('manager_action_at');
+                    })
+                    ->whereNotNull('director_reviewed_at')
+                    ->whereDoesntHave('claimItems', function ($query) {
+                        $query->whereNull('director_approved')
+                            ->orWhereNull('director_action_at');
                     });
             }
         }
@@ -117,6 +136,8 @@ class ClaimHeaderController extends Controller
         }
 
         $claim_header = $this->claim_header_filter->apply($request, $request->size, $claim_header);
+
+        $request->attributes->set('claim_policy', ClaimPolicy::current());
 
         return self::responsePaginated(ClaimHeaderResource::collection($claim_header), $claim_header);
     }
@@ -454,7 +475,10 @@ class ClaimHeaderController extends Controller
                 'updated_at' => self::currentDateTime(),
             ]);
 
-            if ($claim_header->claimItems()->where('manager_approved', StatusCodeConstants::INACTIVE)->exists())
+            $claim_policy = ClaimPolicy::current();
+            $claim_header->load('claimItems');
+
+            if ($claim_policy->manager_rejection_action === 'reject_claim' && $claim_policy->managerRejectionThresholdReached($claim_header))
             {
                 $this->sendApplicantEmail($claim_header, 'manager');
             }
@@ -546,6 +570,14 @@ class ClaimHeaderController extends Controller
         throw_if($claim_header->director_reviewed_at, AppException::class, 'Claim already reviewed');
         throw_if($claim_header->claimItems()->where('director_action_at', '=', null)->count() > 0, AppException::class, 'Claim item has pending action');
 
+        $claim_policy = ClaimPolicy::current();
+        $claim_header->load('claimItems');
+        throw_if(
+            $claim_policy->manager_rejection_action === 'reject_claim' && $claim_policy->managerRejectionThresholdReached($claim_header),
+            AppException::class,
+            'Claim did not proceed to director review'
+        );
+
         $claim_header->update([
             'director_reviewed_by' => $director->id,
             'director_reviewed_at' => self::currentDateTime(),
@@ -603,14 +635,32 @@ class ClaimHeaderController extends Controller
 
     private function sendApplicantEmail($claim_header, $type = 'director')
     {
-        $is_rejected = $claim_header->claimItems()->where('manager_approved', StatusCodeConstants::INACTIVE)->exists()
-            || ($type == 'director' && $claim_header->claimItems()->where('director_approved', StatusCodeConstants::INACTIVE)->exists());
+        $claim_policy = ClaimPolicy::current();
+        $claim_header->loadMissing('claimItems');
+        $is_rejected = $type === 'manager'
+            ? $claim_policy->managerRejectionThresholdReached($claim_header)
+            : $claim_policy->directorRejectionThresholdReached($claim_header);
+        $is_partially_approved = $type === 'director' && $claim_policy->directorPartiallyApproved($claim_header);
 
-        $accountants = User::whereHas('employment', function ($query) {
-            $query->where('is_accountant', '=', StatusCodeConstants::ACTIVE);
-        })
-            ->where('is_active', StatusCodeConstants::ACTIVE)
-            ->get();
+        $send_to_applicant = $type === 'manager' || $claim_policy->notify_applicant_after_director_review;
+        $send_to_accountants = $type === 'director' && ($is_rejected
+            ? $claim_policy->notify_accountants_after_director_rejection
+            : $claim_policy->notify_accountants_after_director_approval);
+
+        if (!$send_to_applicant && !$send_to_accountants)
+        {
+            return;
+        }
+
+        $payable_amount = $is_rejected ? 0 : $claim_policy->payableAmount($claim_header);
+
+        $accountants = $send_to_accountants
+            ? User::whereHas('employment', function ($query) {
+                $query->where('is_accountant', '=', StatusCodeConstants::ACTIVE);
+            })
+                ->where('is_active', StatusCodeConstants::ACTIVE)
+                ->get()
+            : collect();
 
         $data = [
             'name' => trim(($claim_header->user->personal?->first_name ?? '') . ' ' . ($claim_header->user->personal?->last_name ?? '')) ?: $claim_header->user->email,
@@ -618,24 +668,40 @@ class ClaimHeaderController extends Controller
             'applicant_email' => $claim_header->user->email,
             'applicant_phone_number' => $claim_header->user->contact?->phone_number,
             'submitted_at' => self::currentDateTime()->format('Y-m-d h:i:s A'),
-            'subject' => $is_rejected ? 'PE Portal - Claim Rejected' : 'PE Portal - Claim Approved',
-            'title' => $is_rejected ? 'Claim Rejected' : 'Claim Approved',
-            'status_text' => $is_rejected ? 'rejected' : 'approved',
+            'subject' => $is_rejected ? 'PE Portal - Claim Rejected' : ($is_partially_approved ? 'PE Portal - Claim Partially Approved' : 'PE Portal - Claim Approved'),
+            'title' => $is_rejected ? 'Claim Rejected' : ($is_partially_approved ? 'Claim Partially Approved' : 'Claim Approved'),
+            'status_text' => $is_rejected ? 'rejected' : ($is_partially_approved ? 'partially approved' : 'approved'),
             'footer_message' => 'Please log in to PE Portal to view the claim application.',
             'claim_header' => $claim_header,
             'claim_items' => $claim_header->claimItems()->get(),
-            'total_amount' => $claim_header->claimItems()->where('director_approved', StatusCodeConstants::ACTIVE)->sum('amount'),
+            'total_amount' => $payable_amount,
+            'total_label' => $is_partially_approved ? 'Payable Amount (Approved Items Meeting Policy)' : 'Payable Amount',
             'show_item_status' => true,
-            'is_applicant_notification' => true,
+            'is_applicant_notification' => $send_to_applicant,
         ];
 
-        if ($is_rejected)
+        if ($send_to_applicant)
         {
-            PersonalEmailMailer::send($claim_header->user, new ClaimApplicationMail($data));
+            $sent_to_applicant = PersonalEmailMailer::send($claim_header->user, new ClaimApplicationMail($data), $accountants);
+            if (!$sent_to_applicant && $send_to_accountants)
+            {
+                $this->sendClaimOutcomeToAccountants($accountants, $data);
+            }
         }
         else
         {
-            PersonalEmailMailer::send($claim_header->user, new ClaimApplicationMail($data), $accountants);
+            $this->sendClaimOutcomeToAccountants($accountants, $data);
+        }
+    }
+
+    private function sendClaimOutcomeToAccountants($accountants, array $data): void
+    {
+        foreach ($accountants as $accountant)
+        {
+            $accountant_data = $data;
+            $accountant_data['name'] = trim(($accountant->personal?->first_name ?? '') . ' ' . ($accountant->personal?->last_name ?? '')) ?: $accountant->email;
+            $accountant_data['is_applicant_notification'] = false;
+            PersonalEmailMailer::send($accountant, new ClaimApplicationMail($accountant_data));
         }
     }
 
@@ -698,10 +764,10 @@ class ClaimHeaderController extends Controller
             $title = 'Claim Listing submitted from ' . $request->created_at_from . ' to ' . $request->created_at_to;
         }
 
-        $sheet->mergeCells('A1:R1');
+        $sheet->mergeCells('A1:S1');
         $sheet->setCellValue('A1', $title);
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14);
-        $sheet->getStyle('A1:R1')->getAlignment()->setHorizontal('center');
+        $sheet->getStyle('A1:S1')->getAlignment()->setHorizontal('center');
 
         $sheet->setCellValue('A3', 'No.');
         $sheet->setCellValue('B3', 'Applicant Name');
@@ -714,14 +780,17 @@ class ClaimHeaderController extends Controller
         $sheet->setCellValue('I3', 'Claim Title');
         $sheet->setCellValue('J3', 'Start Date');
         $sheet->setCellValue('K3', 'End Date');
-        $sheet->setCellValue('L3', 'Total Amount');
+        $sheet->setCellValue('L3', 'Claim Total');
         $sheet->setCellValue('M3', 'Items');
         $sheet->setCellValue('N3', 'Submitted Date');
         $sheet->setCellValue('O3', 'Manager Reviewed');
         $sheet->setCellValue('P3', 'Manager Reviewed At');
         $sheet->setCellValue('Q3', 'Director Reviewed');
         $sheet->setCellValue('R3', 'Director Reviewed At');
-        $sheet->getStyle('A3:R3')->getFont()->setBold(true);
+        $sheet->setCellValue('S3', 'Payable Amount (Director Approved Items)');
+        $sheet->getStyle('A3:S3')->getFont()->setBold(true);
+
+        $claim_policy = ClaimPolicy::current();
 
         $row = 4;
 
@@ -752,11 +821,19 @@ class ClaimHeaderController extends Controller
             $sheet->setCellValue('P' . $row, $item->manager_reviewed_at ? $item->manager_reviewed_at->format('Y-m-d h:i:s A') : null);
             $sheet->setCellValue('Q' . $row, $item->director_reviewed_at ? 'Reviewed' : 'Pending');
             $sheet->setCellValue('R' . $row, $item->director_reviewed_at ? $item->director_reviewed_at->format('Y-m-d h:i:s A') : null);
+            $payable_amount = null;
+            if ($item->director_reviewed_at !== null)
+            {
+                $payable_amount = $claim_policy->directorRejectionThresholdReached($item)
+                    ? 0
+                    : $claim_policy->payableAmount($item);
+            }
+            $sheet->setCellValue('S' . $row, $payable_amount);
 
             $row++;
         }
 
-        foreach(range('A', 'R') as $column)
+        foreach(range('A', 'S') as $column)
         {
             $sheet->getColumnDimension($column)->setAutoSize(true);
         }

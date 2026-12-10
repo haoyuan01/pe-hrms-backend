@@ -4,6 +4,7 @@ use App\Http\Controllers\BE\ActivityLogController;
 use App\Http\Controllers\BE\AnnouncementController;
 use App\Http\Controllers\BE\AuthController;
 use App\Http\Controllers\BE\ClaimHeaderController;
+use App\Http\Controllers\BE\ClaimPolicyController;
 use App\Http\Controllers\BE\ClaimItemController;
 use App\Http\Controllers\BE\ConfigurationController;
 use App\Http\Controllers\BE\DashboardController;
@@ -188,6 +189,11 @@ Route::group([
             Route::get('/{uuid}', [LeavePolicyController::class, 'show']);
             Route::put('/{uuid}', [LeavePolicyController::class, 'update']);
             Route::patch('/{uuid}', [LeavePolicyController::class, 'updateStatus']);
+        });
+
+        Route::prefix('claim-policies')->group(function () {
+            Route::get('/', [ClaimPolicyController::class, 'show']);
+            Route::put('/{uuid}', [ClaimPolicyController::class, 'update']);
         });
 
         Route::prefix('leave-entitlements')->group(function () {
