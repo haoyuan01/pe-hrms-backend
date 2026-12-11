@@ -30,7 +30,7 @@ class LeaveRequestManagerApproveRequest extends FormRequest
         return [
             'uuid' => ['required', 'exists:leave_requests,uuid'],
             'approve' => ['required', 'boolean'],
-            'remark' => ['nullable', 'string'],
+            'remark' => ['nullable', 'string', 'max:2000'],
         ];
     }
 }

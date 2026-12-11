@@ -21,6 +21,7 @@ use App\Models\Position;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AuthService;
+use App\Services\EmploymentRoleFlags;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -346,9 +347,9 @@ class UserController extends Controller
             // update employment
             if ($request->has('employment') && $request->input('employment'))
             {
-                $position_count = ($request->input('employment.is_director') ? 1 : 0) + ($request->input('employment.is_manager') ? 1 : 0) + ($request->input('employment.is_accountant') ? 1 : 0);
-
-                throw_if($position_count > 1, AppException::class, 'User can only have one position');
+                $role_flags = EmploymentRoleFlags::updates(
+                    $request->validated('employment', []), $user->employment
+                );
 
                 $office = null;
                 $position = null;
@@ -373,9 +374,7 @@ class UserController extends Controller
                     'department_id' => $department?->id,
                     'office_id' => $office?->id,
                     'joined_date' => $request->input('employment.joined_date'),
-                    'is_director' => $request->input('employment.is_director') ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
-                    'is_manager' => $request->input('employment.is_manager') ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
-                    'is_accountant' => $request->input('employment.is_accountant') ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
+                    ...$role_flags,
                     'updated_by' => self::auth()->uuid,
                     'updated_at' => self::currentDateTime(),
                 ];

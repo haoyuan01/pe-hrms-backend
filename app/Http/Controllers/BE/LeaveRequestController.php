@@ -122,7 +122,7 @@ class LeaveRequestController extends Controller
                 'manager_approver_id' => $manager_approver->id,
                 'leave_entitlement_id' => $leave_entitlement->id,
                 'handover_by' => $handover_by?->id,
-                'handover_remark' => $request->handover_remark,
+                'handover_remark' => $handover_by ? $request->handover_remark : null,
                 'resume_date' => $request->resume_date,
                 'total_days' => $request->total_days,
                 'reason' => $request->reason,
@@ -167,6 +167,7 @@ class LeaveRequestController extends Controller
                     'title' => 'Leave Handover Approval',
                     'leave_request' => $leave_request,
                     'leave_entitlement' => $leave_entitlement,
+                    'show_handover_remark' => true,
                     'action_url' => url('/leave-request-review?token=' . $token . '&email=' . urlencode($handover_by->email) . '&leave_request_uuid=' . $leave_request->uuid),
                     'action_label' => 'Review Handover',
                 ];
@@ -531,7 +532,7 @@ class LeaveRequestController extends Controller
 
             $leave_request->where('user_id', '!=', $user->id);
 
-            if ($user->employment?->is_manager)
+            if ($user->isManager())
             {
                 $leave_request->where('manager_approver_id', $user->id);
             }
@@ -566,6 +567,49 @@ class LeaveRequestController extends Controller
             'pending' => (clone $leave_request)
                 ->whereNull('director_action_at')
                 ->count(),
+            'pending_handover' => (clone $leave_request)
+                ->whereNotNull('handover_by')
+                ->whereNull('handover_action_at')
+                ->whereNull('manager_action_at')
+                ->whereNull('director_action_at')
+                ->count(),
+            'pending_manager' => (clone $leave_request)
+                ->whereNull('manager_action_at')
+                ->whereNull('director_action_at')
+                ->where(function ($query) {
+                    $query->where(function ($query) {
+                        $query->whereNotNull('handover_action_at')
+                            ->where('handover_approved', StatusCodeConstants::ACTIVE);
+                    })->orWhere(function ($query) {
+                        $query->whereNull('handover_by')
+                            ->whereNull('handover_action_at');
+                    });
+                })
+                ->count(),
+            'pending_director' => (clone $leave_request)
+                ->whereNotNull('manager_action_at')
+                ->where('manager_approved', StatusCodeConstants::ACTIVE)
+                ->whereNull('director_action_at')
+                ->count(),
+            'manager_approved' => (clone $leave_request)
+                ->whereNotNull('manager_action_at')
+                ->where('manager_approved', StatusCodeConstants::ACTIVE)
+                ->count(),
+            'handover_rejected' => (clone $leave_request)
+                ->whereNotNull('handover_action_at')
+                ->where('handover_approved', StatusCodeConstants::INACTIVE)
+                ->whereNull('manager_action_at')
+                ->whereNull('director_action_at')
+                ->count(),
+            'manager_rejected' => (clone $leave_request)
+                ->whereNotNull('manager_action_at')
+                ->where('manager_approved', StatusCodeConstants::INACTIVE)
+                ->whereNull('director_action_at')
+                ->count(),
+            'director_rejected' => (clone $leave_request)
+                ->whereNotNull('director_action_at')
+                ->where('director_approved', StatusCodeConstants::INACTIVE)
+                ->count(),
             'approved' => (clone $leave_request)
                 ->whereNotNull('director_action_at')
                 ->where('director_approved', StatusCodeConstants::ACTIVE)
@@ -585,7 +629,7 @@ class LeaveRequestController extends Controller
 
         $manager = User::findByUuid(self::auth()->uuid);
 
-        throw_if($manager->employment?->is_manager != StatusCodeConstants::ACTIVE, AppException::class, 'Manager access only');
+        throw_if(!$manager->isManager(), AppException::class, 'Manager access only');
         throw_if($leave_request->director_action_at != null, AppException::class, 'Director already approved or rejected');
         throw_if($leave_request->manager_approver_id != $manager->id, AppException::class, 'Invalid manager approver');
         throw_if($leave_request->handover_by && $leave_request->handover_action_at == null, AppException::class, 'Handover not yet approved or rejected');
@@ -602,6 +646,7 @@ class LeaveRequestController extends Controller
                 'manager_approved' => $request->approve ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
                 'manager_remark' => $request->remark,
             ]);
+            $leave_request->refresh();
 
             if ($request->approve)
             {
@@ -625,7 +670,6 @@ class LeaveRequestController extends Controller
                             'title' => 'Leave Pending Director Approval',
                             'leave_request' => $leave_request,
                             'leave_entitlement' => $leave_request->leaveEntitlement,
-                            'handover_remark' => $leave_request->handover_remark,
                             'manager_remark' => $leave_request->manager_remark,
                             'action_url' => url('/leave-request-review?token=' . Password::createToken($director) . '&email=' . urlencode($director->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=director'),
                             'action_label' => 'Review Leave',

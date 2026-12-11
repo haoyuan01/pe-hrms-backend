@@ -32,6 +32,7 @@ class PositionUpdateRequest extends FormRequest
         return [
             'uuid' => ['required', 'string', 'uuid'],
             'name' => ['required', 'string', Rule::unique('positions', 'name')->where(fn ($query) => $query->where('is_active', StatusCodeConstants::ACTIVE))->ignore($this->route('uuid'), 'uuid')],
+            'is_manager' => ['required', 'boolean'],
             'description' => ['nullable', 'string'],
         ];
     }

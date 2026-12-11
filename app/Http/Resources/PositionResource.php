@@ -18,6 +18,7 @@ class PositionResource extends JsonResource
         $data = [
             'uuid' => $this->uuid,
             'name' => $this->name,
+            'is_manager' => $this->is_manager,
             'description' => $this->description,
             'is_active' => $this->is_active,
             'created_by' => $this->created_by,

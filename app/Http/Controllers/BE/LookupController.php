@@ -89,7 +89,13 @@ class LookupController extends Controller
     {
         $query = User::whereHas('employment', function ($query) {
             $query->where('is_active', StatusCodeConstants::ACTIVE)
-                ->where('is_manager', StatusCodeConstants::ACTIVE);
+                ->where(function ($query) {
+                    $query->where('is_manager', StatusCodeConstants::ACTIVE)
+                        ->orWhereHas('position', function ($query) {
+                            $query->where('is_manager', StatusCodeConstants::ACTIVE)
+                                ->where('is_active', StatusCodeConstants::ACTIVE);
+                        });
+                });
         })
             ->where('is_active', StatusCodeConstants::ACTIVE);
 

@@ -39,6 +39,10 @@ class LeaveRequestControllerFE extends Controller
 
         $leave_request_uuid = $request->query('leave_request_uuid');
         $type = $request->query('type', 'handover');
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('leaves.leave-review-invalid');
+        }
         $leave_request = LeaveRequest::findByUuid($leave_request_uuid, false);
 
         if (!$leave_request)
@@ -82,6 +86,10 @@ class LeaveRequestControllerFE extends Controller
         }
 
         $type = $request->type ?? 'handover';
+        if ($type === 'manager' && !$user->isManager())
+        {
+            return view('leaves.leave-review-invalid');
+        }
 
         if ($type == 'director' && $request->approve && LeaveModuleHelpers::availableLeaveDays($leave_request->leaveEntitlement) < $leave_request->total_days)
         {
@@ -98,10 +106,10 @@ class LeaveRequestControllerFE extends Controller
                 $leave_request->update([
                     'handover_action_at' => self::currentDateTime(),
                     'handover_approved' => $request->approve ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
-                    'handover_remark' => $request->remark,
                     'updated_by' => $user->uuid,
                     'updated_at' => self::currentDateTime(),
                 ]);
+                $leave_request->refresh();
 
                 if ($request->approve)
                 {
@@ -115,7 +123,6 @@ class LeaveRequestControllerFE extends Controller
                         'title' => 'Leave Pending Manager Approval',
                         'leave_request' => $leave_request,
                         'leave_entitlement' => $leave_request->leaveEntitlement,
-                        'handover_remark' => $leave_request->handover_remark,
                         'action_url' => url('/leave-request-review?token=' . Password::createToken($leave_request->managerApprover) . '&email=' . urlencode($leave_request->managerApprover->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=manager'),
                         'action_label' => 'Review Leave',
                     ];
@@ -133,6 +140,7 @@ class LeaveRequestControllerFE extends Controller
                     'updated_by' => $user->uuid,
                     'updated_at' => self::currentDateTime(),
                 ]);
+                $leave_request->refresh();
 
                 if ($request->approve)
                 {
@@ -154,7 +162,6 @@ class LeaveRequestControllerFE extends Controller
                             'title' => 'Leave Pending Director Approval',
                             'leave_request' => $leave_request,
                             'leave_entitlement' => $leave_request->leaveEntitlement,
-                            'handover_remark' => $leave_request->handover_remark,
                             'manager_remark' => $leave_request->manager_remark,
                             'action_url' => url('/leave-request-review?token=' . Password::createToken($director) . '&email=' . urlencode($director->email) . '&leave_request_uuid=' . $leave_request->uuid . '&type=director'),
                             'action_label' => 'Review Leave',

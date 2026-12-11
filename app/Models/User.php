@@ -128,6 +128,13 @@ class User extends Authenticatable
     {
         return $this->hasOne(UserEmployment::class, 'user_id', 'id')->active();
     }
+
+    public function isManager(): bool
+    {
+        $position = $this->employment?->position;
+
+        return (bool) ($this->employment?->is_manager || ($position?->is_active && $position?->is_manager));
+    }
     
     public function emergency()
     {

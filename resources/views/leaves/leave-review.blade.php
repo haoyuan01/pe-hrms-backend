@@ -49,13 +49,28 @@
             <p>Hello <strong>{{ $name }}</strong>,</p>
             <p>Please accept or reject the leave request below.</p>
 
+            @php
+                $request_dates = $leave_request->leaveRequestDates;
+                $start_date = $request_dates->min('date');
+                $end_date = $request_dates->max('date');
+            @endphp
+
             <div class="detail-box">
                 <div><strong>Applicant:</strong> {{ $leave_request->user->email }}</div>
                 <div><strong>Leave Policy:</strong> {{ $leave_request->leaveEntitlement->leavePolicy?->name }}</div>
-                <div><strong>Start Date:</strong> {{ \Carbon\Carbon::parse($leave_request->start_date)->format('Y-m-d') }}</div>
-                <div><strong>End Date:</strong> {{ \Carbon\Carbon::parse($leave_request->end_date)->format('Y-m-d') }}</div>
+                <div><strong>Start Date:</strong> {{ $start_date ? \Carbon\Carbon::parse($start_date)->format('Y-m-d') : '-' }}</div>
+                <div><strong>End Date:</strong> {{ $end_date ? \Carbon\Carbon::parse($end_date)->format('Y-m-d') : '-' }}</div>
                 <div><strong>Total Days:</strong> {{ number_format($leave_request->total_days, 2) }}</div>
                 <div><strong>Reason:</strong> {{ $leave_request->reason ?: '-' }}</div>
+                @if($leave_request->handoverBy)
+                    <div><strong>Handover To:</strong> {{ trim(($leave_request->handoverBy->personal?->first_name ?? '') . ' ' . ($leave_request->handoverBy->personal?->last_name ?? '')) ?: $leave_request->handoverBy->email }}</div>
+                    @if($type === 'handover')
+                        <div><strong>Handover Remark:</strong> {{ $leave_request->handover_remark ?: '-' }}</div>
+                    @endif
+                @endif
+                @if($type === 'director' && $leave_request->manager_action_at)
+                    <div><strong>Manager Remark:</strong> {{ $leave_request->manager_remark ?: '-' }}</div>
+                @endif
             </div>
 
             <form method="POST" action="{{ $action_url }}">
@@ -65,13 +80,15 @@
                 <input type="hidden" name="leave_request_uuid" value="{{ $leave_request_uuid }}">
                 <input type="hidden" name="type" value="{{ $type }}">
 
-                <div class="form-group">
-                    <label for="remark">{{ $remark_label ?? 'Remark' }}</label>
-                    <textarea id="remark" name="{{ $remark_name ?? 'remark' }}">{{ old($remark_name ?? 'remark') }}</textarea>
-                    @error($remark_name ?? 'remark')
-                        <div class="error">{{ $message }}</div>
-                    @enderror
-                </div>
+                @if($type !== 'handover')
+                    <div class="form-group">
+                        <label for="remark">{{ $remark_label ?? 'Remark' }}</label>
+                        <textarea id="remark" name="{{ $remark_name ?? 'remark' }}" maxlength="2000">{{ old($remark_name ?? 'remark') }}</textarea>
+                        @error($remark_name ?? 'remark')
+                            <div class="error">{{ $message }}</div>
+                        @enderror
+                    </div>
+                @endif
 
                 <div class="actions">
                     <button class="button accept" name="approve" value="1">Accept</button>

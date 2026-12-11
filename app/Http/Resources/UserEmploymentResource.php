@@ -19,7 +19,7 @@ class UserEmploymentResource extends JsonResource
             'uuid' => $this->uuid,
             'joined_date' => $this->joined_date,
             'is_director' => $this->is_director,
-            'is_manager' => $this->is_manager,
+            'is_manager' => (bool) ($this->is_manager || ($this->relationLoaded('position') && $this->position?->is_active && $this->position?->is_manager)),
             'is_accountant' => $this->is_accountant,
             'is_dev' => $this->is_dev,
             'is_active' => $this->is_active,

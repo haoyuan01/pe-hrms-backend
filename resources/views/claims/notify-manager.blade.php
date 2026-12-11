@@ -113,7 +113,7 @@
                                 </td>
                                 @if(isset($data['show_item_status']) && $data['show_item_status'])
                                     <td style="padding:10px 12px; background:#f9fafb; color:#6b7280; font-size:13px; font-weight:600; width:20%;">
-                                        Status
+                                        {{ ($data['item_status_stage'] ?? 'director') === 'manager' ? 'Manager Decision' : 'Director Decision' }}
                                     </td>
                                 @endif
                             </tr>
@@ -138,14 +138,19 @@
                                     </td>
                                     @if(isset($data['show_item_status']) && $data['show_item_status'])
                                         <td style="padding:12px; color:#111827; font-size:14px; font-weight:600; border-top:1px solid #e5e7eb;">
-                                            {{ $item->director_approved ? 'Approved' : 'Rejected' }}
+                                            @php
+                                                $item_approved = ($data['item_status_stage'] ?? 'director') === 'manager'
+                                                    ? $item->manager_approved
+                                                    : $item->director_approved;
+                                            @endphp
+                                            {{ $item_approved === null ? 'Pending' : ($item_approved ? 'Approved' : 'Rejected') }}
                                         </td>
                                     @endif
                                 </tr>
                             @endforeach
                             <tr>
                                 <td colspan="{{ isset($data['show_item_status']) && $data['show_item_status'] ? 3 : 2 }}" align="right" style="padding:14px 12px; background:#f9fafb; color:#111827; font-size:14px; font-weight:600; border-top:1px solid #e5e7eb;">
-                                    Total Amount
+                                    {{ $data['total_label'] ?? 'Total Amount' }}
                                 </td>
                                 <td align="right" style="padding:14px 12px; background:#f9fafb; color:#111827; font-size:15px; font-weight:700; border-top:1px solid #e5e7eb;">
                                     {{ number_format($data['total_amount'], 2) }}

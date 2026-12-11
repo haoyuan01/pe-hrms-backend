@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Constants\StatusCodeConstants;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -9,11 +10,15 @@ class LeaveRequestFilter
 {
     public function apply(Request $filters, $size, $data)
     {
-        if ($filters->has('show_all') && $filters->show_all && (Auth::user()->employment?->is_manager || Auth::user()->employment?->is_director))
+        $user = Auth::user();
+        $is_approver = $user->isManager() || $user->employment?->is_director;
+        $filter_by_approver_status = $filters->filled('status') && $is_approver;
+
+        if (($filters->boolean('show_all') || $filter_by_approver_status) && $is_approver)
         {
             $data->where('user_id', '!=', Auth::user()->id);
 
-            if (Auth::user()->employment?->is_manager)
+            if (Auth::user()->isManager())
             {
                 $data->where('manager_approver_id', Auth::user()->id);
             }
@@ -28,12 +33,75 @@ class LeaveRequestFilter
             $data->where('user_id', Auth::user()->id);
         }
 
+        if ($filters->filled('name'))
+        {
+            $name = $filters->name;
+            $data->whereHas('user', function ($query) use ($name) {
+                $query->where('email', 'like', "%$name%")
+                    ->orWhereHas('personal', function ($query) use ($name) {
+                        $query->where('first_name', 'like', "%$name%")
+                            ->orWhere('last_name', 'like', "%$name%");
+                    });
+            });
+        }
+
         if ($filters->has('month_year') && !empty($filters->month_year))
         {
             $month_year = explode('-', $filters->month_year);
 
             $data->whereMonth('created_at', $month_year[0])
                 ->whereYear('created_at', $month_year[1]);
+        }
+
+        // Each status describes the current stage, excluding later actions.
+        if ($filters->filled('status'))
+        {
+            switch ($filters->status)
+            {
+                case 'pending_handover_approved':
+                    $data->whereNotNull('handover_by')
+                        ->whereNull('handover_action_at')
+                        ->whereNull('manager_action_at')
+                        ->whereNull('director_action_at');
+                    break;
+                case 'handover_rejected':
+                    $data->whereNotNull('handover_action_at')
+                        ->where('handover_approved', StatusCodeConstants::INACTIVE)
+                        ->whereNull('manager_action_at')
+                        ->whereNull('director_action_at');
+                    break;
+                case 'pending_manager_approved':
+                    $data->whereNull('manager_action_at')
+                        ->whereNull('director_action_at')
+                        ->where(function($query) {
+                            $query->where(function($query) {
+                                $query->whereNotNull('handover_action_at')
+                                    ->where('handover_approved', StatusCodeConstants::ACTIVE);
+                            })->orWhere(function($query) {
+                                $query->whereNull('handover_by')
+                                    ->whereNull('handover_action_at');
+                            });
+                        });
+                    break;
+                case 'manager_rejected':
+                    $data->whereNotNull('manager_action_at')
+                        ->where('manager_approved', StatusCodeConstants::INACTIVE)
+                        ->whereNull('director_action_at');
+                    break;
+                case 'pending_director_approved':
+                    $data->whereNotNull('manager_action_at')
+                        ->where('manager_approved', StatusCodeConstants::ACTIVE)
+                        ->whereNull('director_action_at');
+                    break;
+                case 'director_rejected':
+                    $data->whereNotNull('director_action_at')
+                        ->where('director_approved', StatusCodeConstants::INACTIVE);
+                    break;
+                case 'director_approved':
+                    $data->whereNotNull('director_action_at')
+                        ->where('director_approved', StatusCodeConstants::ACTIVE);
+                    break;
+            }
         }
 
         if ($filters->has('uuid') && !empty($filters->uuid))
@@ -130,6 +198,24 @@ class LeaveRequestFilter
                         ->orWhere('uuid', $word);
                 }
             });
+        }
+
+        if ($filters->sortBy === 'status_priority')
+        {
+            // Sort before pagination so pending requests lead across every page.
+            $data->orderByRaw('CASE
+                WHEN handover_by IS NOT NULL AND handover_action_at IS NULL
+                    AND manager_action_at IS NULL AND director_action_at IS NULL THEN 0
+                WHEN manager_action_at IS NULL AND director_action_at IS NULL
+                    AND ((handover_action_at IS NOT NULL AND handover_approved = ?)
+                        OR (handover_by IS NULL AND handover_action_at IS NULL)) THEN 1
+                WHEN manager_action_at IS NOT NULL AND manager_approved = ?
+                    AND director_action_at IS NULL THEN 2
+                ELSE 3 END', [StatusCodeConstants::ACTIVE, StatusCodeConstants::ACTIVE]);
+
+            return $data->orderBy('created_at', $filters->orderBy ?? 'asc')
+                ->orderBy('id', 'asc')
+                ->paginate($size);
         }
 
         return $data->orderBy($filters->sortBy ?? 'created_at', $filters->orderBy ?? 'asc')->paginate($size);

@@ -10,6 +10,7 @@ use App\Models\Department;
 use App\Models\Office;
 use App\Models\Position;
 use App\Models\User;
+use App\Services\EmploymentRoleFlags;
 use Illuminate\Http\Request;
 
 class UserEmploymentController extends Controller
@@ -43,8 +44,7 @@ class UserEmploymentController extends Controller
             'department_id' => $request->department_uuid ? $department->id : null,
             'office_id' => $request->office_uuid ? $office->id : null,
             'joined_date' => $request->joined_date,
-            'is_manager' => $request->is_manager ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
-            'is_accountant' => $request->is_accountant ? StatusCodeConstants::ACTIVE : StatusCodeConstants::INACTIVE,
+            ...EmploymentRoleFlags::updates($request->validated(), $user->employment),
             'updated_by' => self::auth()->uuid,
             'updated_at' => self::currentDateTime(),
         ];

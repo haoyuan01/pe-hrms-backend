@@ -26,6 +26,8 @@ class LeaveRequestIndexRequest extends FormRequest
         return [
             'show_all' => ['nullable', 'boolean'],
             'month_year' => ['nullable', 'date_format:m-Y'],
+            'name' => ['nullable', 'string', 'regex:' . RegexConstants::DYNAMIC_SEARCH_INJECTION_PROTECTED],
+            'status' => ['nullable', 'string', 'in:pending_handover_approved,handover_rejected,pending_manager_approved,manager_rejected,pending_director_approved,director_rejected,director_approved'],
             'uuid' => ['nullable', 'string', 'uuid'],
             // 'user_uuid' => ['nullable', 'string', 'uuid'],
             // 'manager_approver_uuid' => ['nullable', 'string', 'uuid'],

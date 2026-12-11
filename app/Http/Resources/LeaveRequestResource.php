@@ -18,6 +18,26 @@ class LeaveRequestResource extends JsonResource
     {
         $data = [
             'uuid' => $this->uuid,
+            // The latest action determines the current stage; handover is optional.
+            'status' => match (true) {
+                $this->director_action_at !== null => match ($this->director_approved) {
+                    true => 'director_approved',
+                    false => 'director_rejected',
+                    default => null,
+                },
+                $this->manager_action_at !== null => match ($this->manager_approved) {
+                    true => 'pending_director_approved',
+                    false => 'manager_rejected',
+                    default => null,
+                },
+                $this->handover_action_at !== null => match ($this->handover_approved) {
+                    true => 'pending_manager_approved',
+                    false => 'handover_rejected',
+                    default => null,
+                },
+                $this->handover_by === null => 'pending_manager_approved',
+                default => 'pending_handover_approved',
+            },
             'handover_action_at' => $this->handover_action_at ? Carbon::parse($this->handover_action_at)->utc() : null,
             'handover_approved' => $this->handover_approved,
             'manager_action_at' => $this->manager_action_at ? Carbon::parse($this->manager_action_at)->utc() : null,

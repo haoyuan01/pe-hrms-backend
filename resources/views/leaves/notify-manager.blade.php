@@ -79,6 +79,12 @@
                             A leave application has been submitted by <strong>{{ $data['applicant_name'] }}</strong> ({{ $data['applicant_email'] }}{{ $data['applicant_phone_number'] ? ', ' . $data['applicant_phone_number'] : '' }}) and is pending your approval.
                         </p>
 
+                        @php
+                            $request_dates = $data['leave_request']->leaveRequestDates;
+                            $start_date = $request_dates->min('date');
+                            $end_date = $request_dates->max('date');
+                        @endphp
+
                         <table width="100%" cellpadding="0" cellspacing="0" style="margin: 24px 0; border:1px solid #e5e7eb; border-radius:8px; overflow:hidden;">
                             <tr>
                                 <td colspan="2" style="padding:14px 16px; background:#111827; color:#ffffff; font-size:15px; font-weight:600;">
@@ -87,7 +93,7 @@
                             </tr>
                             <tr>
                                 <td style="padding:14px 16px; background:#f9fafb; border-bottom:1px solid #e5e7eb; width:42%;">
-                                    <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Leave Policy</div>
+                                    <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Leave Type</div>
                                     <div style="font-size:15px; font-weight:600; color:#111827;">{{ $data['leave_entitlement']->leavePolicy?->name }}</div>
                                 </td>
                                 <td style="padding:14px 16px; background:#f9fafb; border-bottom:1px solid #e5e7eb;">
@@ -114,7 +120,7 @@
                                                 Session
                                             </td>
                                         </tr>
-                                        @foreach($data['leave_request']->leaveRequestDates as $leave_request_date)
+                                        @foreach($request_dates as $leave_request_date)
                                             <tr>
                                                 <td style="padding:10px 16px; color:#111827; font-size:14px; border-top:1px solid #e5e7eb;">
                                                     {{ \Carbon\Carbon::parse($leave_request_date->date)->format('Y-m-d') }}
@@ -128,6 +134,16 @@
                                             </tr>
                                         @endforeach
                                     </table>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="padding:14px 16px; border-bottom:1px solid #e5e7eb;">
+                                    <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Start Date</div>
+                                    <div style="font-size:15px; font-weight:600; color:#111827;">{{ $start_date ? \Carbon\Carbon::parse($start_date)->format('Y-m-d') : '-' }}</div>
+                                </td>
+                                <td style="padding:14px 16px; border-bottom:1px solid #e5e7eb;">
+                                    <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">End Date</div>
+                                    <div style="font-size:15px; font-weight:600; color:#111827;">{{ $end_date ? \Carbon\Carbon::parse($end_date)->format('Y-m-d') : '-' }}</div>
                                 </td>
                             </tr>
                             <tr>
@@ -154,19 +170,19 @@
                                     </td>
                                 </tr>
                             @endif
-                            @if(isset($data['handover_remark']) && $data['handover_remark'])
+                            @if(!empty($data['show_handover_remark']))
                                 <tr>
                                     <td colspan="2" style="padding:14px 16px; background:#ffffff; border-top:1px solid #e5e7eb;">
-                                        <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Handover Remark</div>
-                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ $data['handover_remark'] }}</div>
+                                        <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Handover Note</div>
+                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ $data['leave_request']->handover_remark ?: '-' }}</div>
                                     </td>
                                 </tr>
                             @endif
-                            @if(isset($data['manager_remark']) && $data['manager_remark'])
+                            @if($data['leave_request']->manager_action_at)
                                 <tr>
                                     <td colspan="2" style="padding:14px 16px; background:#ffffff; border-top:1px solid #e5e7eb;">
                                         <div style="font-size:13px; color:#6b7280; margin-bottom:4px;">Manager Remark</div>
-                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ $data['manager_remark'] }}</div>
+                                        <div style="font-size:14px; line-height:1.5; color:#111827;">{{ ($data['manager_remark'] ?? null) ?: '-' }}</div>
                                     </td>
                                 </tr>
                             @endif
